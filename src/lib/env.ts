@@ -13,6 +13,20 @@ function booleanEnv(name: string): boolean {
   return process.env[name] === 'true';
 }
 
+/**
+ * Parses a rollout percentage env var (e.g. "25") to an integer in [0, 100].
+ * Unset, non-numeric, or out-of-range values fall back to `undefined`
+ * (no percentage-based targeting) rather than throwing, so a malformed
+ * value degrades to "flag stays off for this axis" instead of crashing.
+ */
+function rolloutPercentageEnv(name: string): number | undefined {
+  const raw = process.env[name];
+  if (!raw) return undefined;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) return undefined;
+  return Math.floor(parsed);
+}
+
 // ─── Stellar / Contract ────────────────────────────────────────────────────────
 
 export const env = {
@@ -56,6 +70,20 @@ export const env = {
   NEXT_PUBLIC_NFT_CONTRACT_ID: process.env.NEXT_PUBLIC_NFT_CONTRACT_ID || '',
   NEXT_PUBLIC_NFT_METADATA_METHOD: optionalEnv('NEXT_PUBLIC_NFT_METADATA_METHOD', 'token_uri'),
   NEXT_PUBLIC_NFT_EVENT_HINTS: process.env.NEXT_PUBLIC_NFT_EVENT_HINTS || '',
+
+  // Feature flag canary targeting (#695) — percentage rollout and/or a wallet
+  // allowlist, layered on top of the boolean flags above. See
+  // src/lib/featureFlagTargeting.ts and docs/feature-flags.md.
+  NEXT_PUBLIC_INSURANCE_POOL_ROLLOUT_PERCENTAGE: rolloutPercentageEnv(
+    'NEXT_PUBLIC_INSURANCE_POOL_ROLLOUT_PERCENTAGE'
+  ),
+  NEXT_PUBLIC_INSURANCE_POOL_ALLOWLIST: process.env.NEXT_PUBLIC_INSURANCE_POOL_ALLOWLIST || '',
+  NEXT_PUBLIC_ORACLE_ROLLOUT_PERCENTAGE: rolloutPercentageEnv(
+    'NEXT_PUBLIC_ORACLE_ROLLOUT_PERCENTAGE'
+  ),
+  NEXT_PUBLIC_ORACLE_ALLOWLIST: process.env.NEXT_PUBLIC_ORACLE_ALLOWLIST || '',
+  NEXT_PUBLIC_NFT_ROLLOUT_PERCENTAGE: rolloutPercentageEnv('NEXT_PUBLIC_NFT_ROLLOUT_PERCENTAGE'),
+  NEXT_PUBLIC_NFT_ALLOWLIST: process.env.NEXT_PUBLIC_NFT_ALLOWLIST || '',
 
   // Governance
   NEXT_PUBLIC_GOVERNANCE_CONTRACT_ID: process.env.NEXT_PUBLIC_GOVERNANCE_CONTRACT_ID || '',

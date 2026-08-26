@@ -1,5 +1,10 @@
 import React, { useState } from 'react';
-import { NEXT_PUBLIC_INSURANCE_POOL_ENABLED } from '@/constants';
+import {
+  NEXT_PUBLIC_INSURANCE_POOL_ENABLED,
+  INSURANCE_POOL_ROLLOUT_PERCENTAGE,
+  INSURANCE_POOL_ALLOWLIST,
+} from '@/constants';
+import { resolveFeatureFlag } from '@/lib/featureFlagTargeting';
 import { useInsurance } from '@/hooks/useInsurance';
 import { useTransaction } from '@/hooks/useTransaction';
 import { useWallet } from '@/context/WalletContext';
@@ -14,8 +19,18 @@ export default function InsurancePoolPanel() {
   const { defaultToken } = useApprovedTokens();
   const [premiumAmount, setPremiumAmount] = useState('100');
 
-  const isEnabled =
-    NEXT_PUBLIC_INSURANCE_POOL_ENABLED || process.env.NEXT_PUBLIC_INSURANCE_POOL_ENABLED === 'true';
+  // A risk-sensitive feature: rather than a global on/off, this can also
+  // resolve "on" for an allowlisted wallet or one inside the canary rollout
+  // percentage, so a bug affects a small cohort before a full mainnet flip.
+  // See docs/feature-flags.md and src/lib/featureFlagTargeting.ts.
+  const isEnabled = resolveFeatureFlag({
+    enabled:
+      NEXT_PUBLIC_INSURANCE_POOL_ENABLED ||
+      process.env.NEXT_PUBLIC_INSURANCE_POOL_ENABLED === 'true',
+    allowlist: INSURANCE_POOL_ALLOWLIST,
+    rolloutPercentage: INSURANCE_POOL_ROLLOUT_PERCENTAGE,
+    walletAddress: address,
+  });
   if (!isEnabled) return null;
 
   const handleEnroll = async () => {

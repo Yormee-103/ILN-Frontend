@@ -16,6 +16,18 @@ export const TESTNET_USDC_TOKEN_ID =
 export const NEXT_PUBLIC_INSURANCE_POOL_ENABLED =
   process.env.NEXT_PUBLIC_INSURANCE_POOL_ENABLED === 'true';
 export const NEXT_PUBLIC_ORACLE_ENABLED = process.env.NEXT_PUBLIC_ORACLE_ENABLED === 'true';
+
+// ─── Canary cohort targeting (#695) ───────────────────────────────────────────
+// Layered on top of the *_ENABLED flags above: a flag that is `false` can
+// still resolve to "on" for a wallet in its allowlist, or for a wallet that
+// falls inside its rollout percentage bucket. See
+// src/lib/featureFlagTargeting.ts and docs/feature-flags.md.
+
+export const INSURANCE_POOL_ROLLOUT_PERCENTAGE =
+  process.env.NEXT_PUBLIC_INSURANCE_POOL_ROLLOUT_PERCENTAGE || '';
+export const INSURANCE_POOL_ALLOWLIST = process.env.NEXT_PUBLIC_INSURANCE_POOL_ALLOWLIST || '';
+export const ORACLE_ROLLOUT_PERCENTAGE = process.env.NEXT_PUBLIC_ORACLE_ROLLOUT_PERCENTAGE || '';
+export const ORACLE_ALLOWLIST = process.env.NEXT_PUBLIC_ORACLE_ALLOWLIST || '';
 export const TESTNET_EURC_TOKEN_ID =
   process.env.NEXT_PUBLIC_TESTNET_EURC_TOKEN_ID ||
   'GDHU6WRG4IEQXM5NZ4BMPKOXHW76MZM4Y2IEMFDVXBSDP6SJY4ITNPP';
@@ -28,6 +40,9 @@ export const GOVERNANCE_CONTRACT_ID = process.env.NEXT_PUBLIC_GOVERNANCE_CONTRAC
 // ─── Invoice NFT display (#234) ───────────────────────────────────────────────
 
 export const NEXT_PUBLIC_NFT_ENABLED = process.env.NEXT_PUBLIC_NFT_ENABLED === 'true';
+/** Canary rollout percentage / allowlist for the NFT flag — see #695 above. */
+export const NFT_ROLLOUT_PERCENTAGE = process.env.NEXT_PUBLIC_NFT_ROLLOUT_PERCENTAGE || '';
+export const NFT_ALLOWLIST = process.env.NEXT_PUBLIC_NFT_ALLOWLIST || '';
 /** Optional override for a dedicated NFT contract. Defaults to {@link CONTRACT_ID}. */
 export const NFT_CONTRACT_ID = process.env.NEXT_PUBLIC_NFT_CONTRACT_ID || CONTRACT_ID;
 /** Optional Soroban read method used to resolve a metadata URI for `tokenId`. */

@@ -37,7 +37,12 @@ import LPOnboardingModal from './LPOnboardingModal';
 import ErrorBoundary from './ErrorBoundary';
 import { useLPSettings } from '@/hooks/useLPSettings';
 import type { DataTableColumn } from './DataTable';
-import { NEXT_PUBLIC_INSURANCE_POOL_ENABLED } from '@/constants';
+import {
+  NEXT_PUBLIC_INSURANCE_POOL_ENABLED,
+  INSURANCE_POOL_ROLLOUT_PERCENTAGE,
+  INSURANCE_POOL_ALLOWLIST,
+} from '@/constants';
+import { resolveFeatureFlag } from '@/lib/featureFlagTargeting';
 import InsurancePoolPanel from './InsurancePoolPanel';
 import { useInsurance } from '@/hooks/useInsurance';
 import LPWidgetLayoutManager from './LPWidgetLayoutManager';
@@ -709,7 +714,12 @@ export default function LPDashboard() {
                     </button>
                   </div>
                 )}
-                {NEXT_PUBLIC_INSURANCE_POOL_ENABLED &&
+                {resolveFeatureFlag({
+                  enabled: NEXT_PUBLIC_INSURANCE_POOL_ENABLED,
+                  allowlist: INSURANCE_POOL_ALLOWLIST,
+                  rolloutPercentage: INSURANCE_POOL_ROLLOUT_PERCENTAGE,
+                  walletAddress: address,
+                }) &&
                   visibleWidgets.some((w) => w.id === 'insurance-pool') && (
                     <div className="mb-6">
                       <InsurancePoolPanel />
