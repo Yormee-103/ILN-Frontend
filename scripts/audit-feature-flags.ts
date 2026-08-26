@@ -6,6 +6,16 @@
  * Reports which flags exist, where they are checked, and identifies
  * flags that appear unused, always-on, or always-off.
  *
+ * Also validates the canary targeting config introduced in #695
+ * (NEXT_PUBLIC_<FLAG>_ROLLOUT_PERCENTAGE / NEXT_PUBLIC_<FLAG>_ALLOWLIST) for
+ * correctness — an out-of-range percentage or a malformed allowlist address
+ * degrades to "no targeting applies" at runtime rather than crashing (see
+ * src/lib/featureFlagTargeting.ts), so this is the only place that surfaces
+ * it as an actual problem to fix. Unlike the flag-lifecycle report above,
+ * which is purely informational, a malformed targeting config causes this
+ * script to exit non-zero (see scripts/lib/validateTargetingConfig.ts for
+ * the pure validation logic and its unit tests).
+ *
  * Usage:
  *   pnpm exec tsx scripts/audit-feature-flags.ts
  *   # or from CI:
@@ -14,6 +24,7 @@
 
 import { readFileSync, readdirSync, statSync } from 'fs';
 import { join, relative } from 'path';
+import { auditTargetingEntries, type TargetingConfigIssue } from './lib/validateTargetingConfig';
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -152,6 +163,52 @@ function detectEnvExampleValues(): Map<string, string> {
   return vals;
 }
 
+// ─── Canary targeting config (#695 / #697) ─────────────────────────────────────
+
+/** Reads every NEXT_PUBLIC_*_ROLLOUT_PERCENTAGE / *_ALLOWLIST entry from .env.local.example. */
+function detectTargetingConfigValues(): Record<string, string> {
+  const vals: Record<string, string> = {};
+  const examplePath = join(ROOT, '.env.local.example');
+  try {
+    const lines = readFileSync(examplePath, 'utf8').split('\n');
+    for (const line of lines) {
+      const m = line.match(/^(NEXT_PUBLIC_[A-Z0-9_]+_(?:ROLLOUT_PERCENTAGE|ALLOWLIST))=(.*)$/);
+      if (m) vals[m[1]] = m[2].trim();
+    }
+  } catch {
+    // file may not exist
+  }
+  return vals;
+}
+
+function printTargetingConfigReport(issues: TargetingConfigIssue[]): void {
+  const separator = '─'.repeat(80);
+
+  console.error('\n' + separator);
+  console.error('  Canary Targeting Config Validation (#695 / #697)');
+  console.error(separator + '\n');
+
+  if (issues.length === 0) {
+    console.error(
+      '✅  All rollout-percentage and allowlist values in .env.local.example are valid.\n'
+    );
+    return;
+  }
+
+  for (const issue of issues) {
+    console.error(`🔴  ${issue.variable}`);
+    console.error(`    flag    : ${issue.flag}`);
+    console.error(`    value   : "${issue.value}"`);
+    console.error(`    problem : ${issue.reason}`);
+    console.error('');
+  }
+
+  console.error(
+    `${issues.length} malformed targeting config value(s) found. Fix .env.local.example before merging.`
+  );
+  console.error(separator + '\n');
+}
+
 // ─── Build report ─────────────────────────────────────────────────────────────
 
 function buildReport(): FlagReport[] {
@@ -272,5 +329,12 @@ function printReport(reports: FlagReport[]): void {
 const reports = buildReport();
 printReport(reports);
 
-// Exit 0 — this is an informational report, not a blocking gate
-process.exit(0);
+const targetingIssues = auditTargetingEntries(detectTargetingConfigValues());
+printTargetingConfigReport(targetingIssues);
+
+// The flag-lifecycle report above is informational only. Malformed targeting
+// config is a genuine correctness bug (see the module doc comment), so it
+// gets its own, non-zero exit code — the workflow's continue-on-error still
+// keeps this from blocking a PR outright, but it's a real, testable failure
+// signal rather than always exiting 0.
+process.exit(targetingIssues.length > 0 ? 1 : 0);

@@ -26,7 +26,21 @@ Currently defined for all three flags: `NEXT_PUBLIC_INSURANCE_POOL_ROLLOUT_PERCE
 
 **Bucketing** is a deterministic hash (FNV-1a) of the wallet address mod 100, not a random draw — the same wallet always lands in the same bucket, so raising the percentage only ever adds wallets to the cohort, never removes one, and a wallet's in/out state doesn't flicker between page loads.
 
-**Malformed config**: an out-of-range or non-numeric rollout percentage is treated as unset (no percentage-based targeting, not a crash); allowlist entries that aren't valid Stellar addresses are silently dropped by `parseAllowlist()`. Runtime degrading silently is a deliberate fail-safe, not a substitute for catching a malformed value in review — see `scripts/audit-feature-flags.ts` for CI-level validation of this config.
+**Malformed config**: an out-of-range or non-numeric rollout percentage is treated as unset (no percentage-based targeting, not a crash); allowlist entries that aren't valid Stellar addresses are silently dropped by `parseAllowlist()`. Runtime degrading silently is a deliberate fail-safe, not a substitute for catching a malformed value in review — see "Audit coverage" below for CI-level validation of this config.
+
+## Audit coverage (#697)
+
+[`.github/workflows/feature-flag-audit.yml`](../.github/workflows/feature-flag-audit.yml) runs [`scripts/audit-feature-flags.ts`](../scripts/audit-feature-flags.ts) on every PR and posts its output to the job summary. It reports two things:
+
+1. **Flag lifecycle** (pre-existing, informational only): which `NEXT_PUBLIC_*_ENABLED` flags exist, where they're referenced, and whether they look unused, always-on, or always-off. This never fails the run — it's a report, not a gate.
+2. **Canary targeting config validation** (added in #697, extends this same script): every `NEXT_PUBLIC_<FLAG>_ROLLOUT_PERCENTAGE` / `NEXT_PUBLIC_<FLAG>_ALLOWLIST` value in `.env.local.example` is checked for correctness:
+
+   - A rollout percentage must be empty (unset) or a plain integer in `0`-`100` — not negative, not over `100`, not fractional, no stray characters.
+   - An allowlist must be empty or every comma-separated entry must be a syntactically valid Stellar address (`G` + 55 base32 characters).
+
+   Unlike the lifecycle report, a malformed targeting value is a real correctness bug — someone will get an unintended rollout (or none at all) — so this check gives `scripts/audit-feature-flags.ts` a non-zero exit code when it finds one. The workflow's `continue-on-error: true` still means this never blocks a PR outright, but the failure is real and visible in the job summary and the script's own exit code, not just cosmetic. The pure validation logic lives in [`scripts/lib/validateTargetingConfig.ts`](../scripts/lib/validateTargetingConfig.ts), unit tested in `scripts/lib/__tests__/validateTargetingConfig.test.ts` including a deliberately malformed config as the CI failure case.
+
+Run it locally with `pnpm exec tsx scripts/audit-feature-flags.ts` (or `node --experimental-strip-types scripts/audit-feature-flags.ts`).
 
 ## Related NFT configuration
 
